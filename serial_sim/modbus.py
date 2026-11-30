@@ -1,6 +1,6 @@
 """A Modbus RTU slave: frames in, frames out, exceptions where the specification has them.
 
-Supported function codes: 1, 2, 3, 4 (reads), 5, 6, 15, 16 (writes). Codes 7, 8, 11, 12, 17, 22 and 23 are
+Supported function codes: 1, 2, 3, 4 (reads), 5, 6, 15, 16, 22 (writes). Codes 7, 8, 11, 12, 17 and 23 are
 recognised so that framing stays right and are answered with exception 1, like every unknown code.
 """
 
@@ -25,6 +25,7 @@ FUNCTIONS = {
     6: "Write Single Register",
     15: "Write Multiple Coils",
     16: "Write Multiple Registers",
+    22: "Mask Write Register",
 }
 EXCEPTIONS = {
     ILLEGAL_FUNCTION: ("Illegal function", "Any other function code (recognised or not)."),
@@ -38,7 +39,7 @@ EXCEPTIONS = {
     ),
 }
 READ_FUNCTIONS = {1: "coil", 2: "discrete", 3: "holding", 4: "input"}
-WRITE_FUNCTIONS = (5, 6, 15, 16)
+WRITE_FUNCTIONS = (5, 6, 15, 16, 22)
 MAX_BUFFER = 512  # a frame is at most 256 bytes; keep room for noise in front of one
 
 _FIXED_LENGTH = {1: 8, 2: 8, 3: 8, 4: 8, 5: 8, 6: 8, 7: 4, 8: 8, 11: 4, 12: 4, 17: 4, 22: 10}
@@ -177,6 +178,8 @@ class ModbusSlave:
             return self._write_coils(frame)
         if fn == 16:
             return self._write_registers(frame)
+        if fn == 22:
+            return self._mask_write_register(frame)
         return self._exception(fn, ILLEGAL_FUNCTION)
 
     def _have(self, table: str, start: int, count: int) -> bool:
@@ -231,6 +234,14 @@ class ModbusSlave:
             return self._exception(6, ILLEGAL_ADDRESS)
         self.data["holding"][address] = value
         return append_crc(bytes((self.unit,)) + frame[1:6])
+
+    def _mask_write_register(self, frame: bytes) -> bytes:
+        address, and_mask, or_mask = struct.unpack(">HHH", frame[2:8])
+        if not self._writable("holding", address, 1):
+            return self._exception(22, ILLEGAL_ADDRESS)
+        current = self.data["holding"].get(address, 0)
+        self.data["holding"][address] = (current & and_mask) | (or_mask & ~and_mask & 0xFFFF)
+        return append_crc(bytes((self.unit,)) + frame[1:8])
 
     def _write_coils(self, frame: bytes) -> bytes:
         address, count, size = struct.unpack(">HHB", frame[2:7])
