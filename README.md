@@ -307,6 +307,7 @@ larger than 1 MiB.
 | 6 | Write Single Register |
 | 15 | Write Multiple Coils |
 | 16 | Write Multiple Registers |
+| 22 | Mask Write Register |
 
 | Exception | Name | When |
 | --- | --- | --- |
@@ -315,7 +316,7 @@ larger than 1 MiB.
 | 3 | Illegal data value | A quantity out of range, a wrong byte count, a coil value other than 0x0000 or 0xFF00. |
 <!-- functions:end -->
 
-Other codes are answered with exception 1. Codes 7, 8, 11, 12, 17, 22 and 23 are recognised so that the frame is
+Other codes are answered with exception 1. Codes 7, 8, 11, 12, 17 and 23 are recognised so that the frame is
 measured correctly; any other code is only answered after `frame_gap_ms` of silence, because its length is unknown.
 
 ## Commands

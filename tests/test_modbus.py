@@ -156,7 +156,7 @@ def test_a_failed_multiple_write_changes_nothing():
     assert s.data["holding"] == {0: 1, 1: 1, 2: 1}
 
 
-@pytest.mark.parametrize("fn", [7, 8, 11, 12, 17, 22, 23, 0x2B, 0x41])
+@pytest.mark.parametrize("fn", [7, 8, 11, 12, 17, 23, 0x2B, 0x41])
 def test_other_functions_are_illegal_function(fn):
     s = slave(block("holding", 0, [1]))
     body = bytes((fn,)) + bytes(range(1, 5))
@@ -164,13 +164,27 @@ def test_other_functions_are_illegal_function(fn):
         body = bytes((23,)) + bytes(8) + bytes((2,)) + bytes(2)
     if fn in (7, 11, 12, 17):
         body = bytes((fn,))
-    if fn == 22:
-        body = bytes((22,)) + bytes(6)
     out = replies(s.feed(req(body), 0.0))
     if frame_length(req(body)) == 0:  # a function whose length is unknown is answered after the frame gap
         assert out == []
         out = replies(s.tick(1.0))
     assert out == [exc(fn, 1)]
+
+
+def test_mask_write_register_example():
+    # The specification's example: register 5 holds 0x12, AND mask 0xF2, OR mask 0x25 -> 0x17
+    s = slave(block("holding", 4, [0x12], "writable = true"))
+    assert ask(s, "16 0004 00f2 0025") == req("16 0004 00f2 0025")
+    assert s.data["holding"][4] == 0x17
+
+
+def test_mask_write_register_errors_and_broadcast():
+    s = slave(block("holding", 0, [1], "writable = false") + block("holding", 5, [1]))
+    assert ask(s, "16 0000 0000 0000") == exc(22, 2)  # read-only
+    assert ask(s, "16 0009 0000 0000") == exc(22, 2)  # no such address
+    assert s.data["holding"][0] == 1
+    assert ask(s, "16 0005 0000 00ff", unit=0) is None  # broadcast: applied, no reply
+    assert s.data["holding"][5] == 0xFF
 
 
 # ---- data that changes ----
