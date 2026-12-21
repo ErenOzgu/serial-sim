@@ -156,13 +156,13 @@ def test_a_failed_multiple_write_changes_nothing():
     assert s.data["holding"] == {0: 1, 1: 1, 2: 1}
 
 
-@pytest.mark.parametrize("fn", [7, 8, 11, 12, 17, 23, 0x2B, 0x41])
+@pytest.mark.parametrize("fn", [11, 12, 17, 23, 0x2B, 0x41])
 def test_other_functions_are_illegal_function(fn):
     s = slave(block("holding", 0, [1]))
     body = bytes((fn,)) + bytes(range(1, 5))
     if fn == 23:
         body = bytes((23,)) + bytes(8) + bytes((2,)) + bytes(2)
-    if fn in (7, 11, 12, 17):
+    if fn in (11, 12, 17):
         body = bytes((fn,))
     out = replies(s.feed(req(body), 0.0))
     if frame_length(req(body)) == 0:  # a function whose length is unknown is answered after the frame gap
@@ -185,6 +185,35 @@ def test_mask_write_register_errors_and_broadcast():
     assert s.data["holding"][0] == 1
     assert ask(s, "16 0005 0000 00ff", unit=0) is None  # broadcast: applied, no reply
     assert s.data["holding"][5] == 0xFF
+
+
+def test_read_exception_status_example():
+    # The specification's example: coils 0-7 hold 0,1,1,0,1,1,0,0 -> status byte 0x6D (coil 0 is bit 0)
+    s = slave(block("coil", 0, [1, 0, 1, 1, 0, 1, 1, 0]))
+    assert ask(s, "07") == req("07 6d")
+    # coils beyond the eighth do not count, and a missing coil reads as 0
+    s = slave(block("coil", 1, [1] * 20))
+    assert ask(s, "07") == req("07 fe")
+
+
+def test_read_exception_status_follows_writes_and_ignores_broadcast():
+    s = slave(block("coil", 0, [0] * 8))
+    assert ask(s, "05 0003 ff00") == req("05 0003 ff00")
+    assert ask(s, "07") == req("07 08")
+    assert ask(s, "07", unit=0) is None
+
+
+def test_diagnostics_return_query_data():
+    # The specification's example: sub-function 0 with data A5 37 is echoed
+    s = slave(block("holding", 0, [1]))
+    assert ask(s, "08 0000 a537") == req("08 0000 a537")
+    assert ask(s, "08 0000 0000") == req("08 0000 0000")
+
+
+def test_diagnostics_other_subfunctions_are_illegal_function():
+    s = slave(block("holding", 0, [1]))
+    for sub in ("0001", "0002", "000a", "ffff"):
+        assert ask(s, f"08 {sub} 0000") == exc(8, 1)
 
 
 # ---- data that changes ----

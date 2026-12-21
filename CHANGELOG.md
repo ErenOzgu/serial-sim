@@ -8,6 +8,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer
 - Modbus function 22, Mask Write Register: the register becomes `(current AND and_mask) OR (or_mask AND NOT and_mask)`; the
   reply echoes the request. A read-only or missing address is exception 2, and a broadcast is applied without a reply.
   It was only recognised before and answered with exception 1.
+- Modbus function 7, Read Exception Status: the reply is one byte made of the first eight coils (coil 0 is bit 0; a
+  coil that does not exist counts as 0). Function 8, Diagnostics, sub-function 0 (Return Query Data) echoes the
+  request; any other sub-function is exception 1. Both were only recognised before. Broadcasts are still ignored.
 
 ## 0.2.0 - 2026-11-09
 
