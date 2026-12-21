@@ -1,8 +1,8 @@
 """A Modbus RTU slave: frames in, frames out, exceptions where the specification has them.
 
 Supported function codes: 1, 2, 3, 4 (reads), 5, 6, 15, 16, 22 (writes), 7 and 8 (sub-function 0
-only). Codes 11, 12, 17 and 23 are recognised so that framing stays right and are answered with exception 1, like
-every unknown code.
+only). Codes 11, 12, 17 and 23 are recognised so that framing stays right and are answered with exception 1,
+like every unknown code.
 """
 
 from __future__ import annotations
