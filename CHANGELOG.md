@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-21
+
 ### Added
 - Modbus function 22, Mask Write Register: the register becomes `(current AND and_mask) OR (or_mask AND NOT and_mask)`; the
   reply echoes the request. A read-only or missing address is exception 2, and a broadcast is applied without a reply.
