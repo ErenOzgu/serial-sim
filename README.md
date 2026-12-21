@@ -305,6 +305,8 @@ larger than 1 MiB.
 | 4 | Read Input Registers |
 | 5 | Write Single Coil |
 | 6 | Write Single Register |
+| 7 | Read Exception Status |
+| 8 | Diagnostics (sub-function 0, Return Query Data) |
 | 15 | Write Multiple Coils |
 | 16 | Write Multiple Registers |
 | 22 | Mask Write Register |
@@ -316,8 +318,10 @@ larger than 1 MiB.
 | 3 | Illegal data value | A quantity out of range, a wrong byte count, a coil value other than 0x0000 or 0xFF00. |
 <!-- functions:end -->
 
-Other codes are answered with exception 1. Codes 7, 8, 11, 12, 17 and 23 are recognised so that the frame is
-measured correctly; any other code is only answered after `frame_gap_ms` of silence, because its length is unknown.
+Other codes are answered with exception 1. Function 7 returns the first eight coils as its status byte (coil 0 is
+bit 0). Function 8 answers sub-function 0 by echoing the
+request; other sub-functions are exception 1. Codes 11, 12, 17 and 23 are recognised so that the frame is measured
+correctly; any other code is only answered after `frame_gap_ms` of silence, because its length is unknown.
 
 ## Commands
 

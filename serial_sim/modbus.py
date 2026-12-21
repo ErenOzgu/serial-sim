@@ -1,7 +1,8 @@
 """A Modbus RTU slave: frames in, frames out, exceptions where the specification has them.
 
-Supported function codes: 1, 2, 3, 4 (reads), 5, 6, 15, 16, 22 (writes). Codes 7, 8, 11, 12, 17 and 23 are
-recognised so that framing stays right and are answered with exception 1, like every unknown code.
+Supported function codes: 1, 2, 3, 4 (reads), 5, 6, 15, 16, 22 (writes), 7 and 8 (sub-function 0
+only). Codes 11, 12, 17 and 23 are recognised so that framing stays right and are answered with exception 1,
+like every unknown code.
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ FUNCTIONS = {
     4: "Read Input Registers",
     5: "Write Single Coil",
     6: "Write Single Register",
+    7: "Read Exception Status",
+    8: "Diagnostics (sub-function 0, Return Query Data)",
     15: "Write Multiple Coils",
     16: "Write Multiple Registers",
     22: "Mask Write Register",
@@ -180,6 +183,10 @@ class ModbusSlave:
             return self._write_registers(frame)
         if fn == 22:
             return self._mask_write_register(frame)
+        if fn == 7:
+            return self._read_exception_status()
+        if fn == 8:
+            return self._diagnostics(frame)
         return self._exception(fn, ILLEGAL_FUNCTION)
 
     def _have(self, table: str, start: int, count: int) -> bool:
@@ -242,6 +249,18 @@ class ModbusSlave:
         current = self.data["holding"].get(address, 0)
         self.data["holding"][address] = (current & and_mask) | (or_mask & ~and_mask & 0xFFFF)
         return append_crc(bytes((self.unit,)) + frame[1:8])
+
+    def _read_exception_status(self) -> bytes:
+        # The status byte is the first eight coils: coil 0 is bit 0. A coil that does not exist reads as 0.
+        coils = self.data["coil"]
+        status = sum(1 << i for i in range(8) if coils.get(i, 0))
+        return append_crc(bytes((self.unit, 7, status)))
+
+    def _diagnostics(self, frame: bytes) -> bytes:
+        (sub,) = struct.unpack(">H", frame[2:4])
+        if sub != 0:
+            return self._exception(8, ILLEGAL_FUNCTION)
+        return append_crc(bytes((self.unit,)) + frame[1:6])  # Return Query Data: the request, echoed
 
     def _write_coils(self, frame: bytes) -> bytes:
         address, count, size = struct.unpack(">HHB", frame[2:7])
